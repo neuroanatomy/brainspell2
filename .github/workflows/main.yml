@@ -1,0 +1,54 @@
+name: CI
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+jobs:
+  # Unit tests need node:test, which the VM's Node 16.14 does not have.
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install client dependencies
+        run: npm ci
+        working-directory: client
+      - name: Client tests
+        run: node --test test/*.test.js
+        working-directory: client
+      - name: Install server dependencies
+        run: npm ci --ignore-scripts
+        working-directory: server
+      - name: Server unit tests
+        run: node --test test/{core,articles,concepts,repair}/*.test.js
+        working-directory: server
+
+  # The real server, on the versions used in production.
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongodb:
+        image: mongo:3.4
+        ports:
+          - 27017:27017
+    env:
+      TEST_MONGO_URI: mongodb://127.0.0.1:27017
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 16.14.2
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+      - name: Integration tests
+        run: npm run test:integration
+        working-directory: server
+      - name: Contract tests
+        run: node test/contract/run.js
+        working-directory: server
