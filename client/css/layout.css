@@ -284,6 +284,8 @@ img.button.icon-sm {
   transform: translate(-50%, -50%);
   width: 600px;
   max-width: calc(100% - 20px);
+  background: var(--color-landing-panel);
+  padding: var(--landing-panel-padding);
 }
 
 .content h2,

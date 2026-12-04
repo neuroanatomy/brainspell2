@@ -50,6 +50,7 @@
   /* ---- decorative / page backdrop ----------------------------------------------------------------- */
   --filter-header-icon: none;            /* the header logo and icons are white SVGs; a light theme inverts them */
   --backdrop-filter: contrast(120%) brightness(50%) sepia(30%) saturate(40%);
+  --color-landing-panel: rgba(0, 0, 0, 0.5);  /* behind the landing page text */
 
   /* ---- typography ------------------------------------------------------------------------------- */
   --font-family-base: "Lucida Grande", "Lucida Sans Unicode", Helvetica, Arial, Verdana, sans-serif;
@@ -76,6 +77,7 @@
   --space-5: 24px;
   --space-6: 32px;
   --space-7: 48px;
+  --landing-panel-padding: 10px;
 
   /* ---- shape ----------------------------------------------------------------------------------------- */
   --radius: 4px;
