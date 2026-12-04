@@ -79,8 +79,15 @@ test('ui-real: anonymous page shows the legacy counts and no write control', asy
   const tags = c.tags.renderTags(cx, 1);
   const meta = c.meta.renderMeta(cx);
   const comments = c.comments.renderComments(cx);
-  for (const n of [mesh, ok, meta]) {
+  for (const n of [ok, meta]) {
     assert.strictEqual(n.buttons().length, 0);
+  }
+  // a chip is a button that opens its popup: an anonymous popup has no vote control, only Close
+  for (const wrap of [...mesh.findClass('chip-wrap'), ...tags.findClass('chip-wrap')]) {
+    await wrap.findClass('chip')[0].dispatch('click');
+    const open = wrap.findClass('vote-popup')[0];
+    assert.deepStrictEqual(open.buttons().map((b) => b.textContent), ['Close']);
+    assert.match(open.textContent, /Log in to vote/);
   }
   assert.match(ok.textContent, /Yes 2/);
   assert.match(ok.textContent, /No 1/);
@@ -88,8 +95,8 @@ test('ui-real: anonymous page shows the legacy counts and no write control', asy
   assert.match(meta.textContent, /Talairach 1/);
   assert.match(meta.textContent, /Number of subjects: 20/);
   const chips = tags.buttons().map((b) => b.textContent);
-  assert.ok(chips.some((t) => /Working Memory.*\+3 -1/.test(t)), JSON.stringify(chips));
-  assert.ok(chips.some((t) => /LegacyOnly.*\+2 -0/.test(t)), JSON.stringify(chips));
+  assert.ok(chips.some((t) => /Working Memory.*\+3 [-−]1/.test(t)), JSON.stringify(chips));
+  assert.ok(chips.some((t) => /LegacyOnly.*\+2 [-−]0/.test(t)), JSON.stringify(chips));
   assert.ok(!chips.some((t) => /Stroop/.test(t)), 'tag with 0/0 votes must be hidden');
   assert.ok(mesh.textContent.includes('<img src=x onerror=alert(1)>'));
   assert.deepStrictEqual(mesh.all(() => true).filter((n) => ['IMG', 'SCRIPT'].includes(n.tagName)), []);
@@ -125,14 +132,25 @@ test('ui-real: logged in -- every control against the real server, UI state equa
   const err = () => [mesh, ok, tags, meta, comments].map((n) => n.findClass('ann-status').filter((s) => s.classList.contains('error')).map((s) => s.textContent)).flat();
 
   // MeSH: heading with double space, hostile heading
-  const items = mesh.findClass('mesh-item');
-  await click(items[0], 'Agree');
-  assert.match(items[0].textContent, /Agree 1/);
-  assert.match(items[0].textContent, /Disagree 1/); // bob
-  await click(items[0], 'Disagree');
-  await click(items[0], 'Retract');
-  await click(items[1], 'Agree');
-  await click(items[2], 'Disagree');
+  const items = mesh.findClass('chip-wrap');
+  assert.strictEqual(items.length, 3);
+  const openChip = async (wrap) => {
+    await wrap.findClass('chip')[0].dispatch('click');
+    await flush();
+
+    return wrap.findClass('vote-popup')[0];
+  };
+  const brain = await openChip(items[0]);
+  await click(brain, 'Agree');
+  assert.match(brain.textContent, /1 agree/);
+  assert.match(brain.textContent, /1 disagree/); // bob
+  await click(brain, 'Disagree');
+  assert.match(brain.textContent, /2 disagree/);
+  await click(brain, 'Retract');
+  assert.match(brain.textContent, /0 agree/);
+  assert.match(brain.textContent, /1 disagree/);
+  await click(await openChip(items[1]), 'Agree');
+  await click(await openChip(items[2]), 'Disagree');
   assert.deepStrictEqual(err(), [], 'errors shown: MeSH');
   // table is correct, on an experiment without markBadTable
   await click(ok, 'Yes');
@@ -141,9 +159,9 @@ test('ui-real: logged in -- every control against the real server, UI state equa
   assert.match(ok2.textContent, /No 1/);
   // existing tag chip -> popup -> Agree
   await click(tags, 'Working Memory');
-  const popup = tags.findClass('tag-popup')[0];
+  const popup = tags.findClass('vote-popup').find((p) => !p.hidden);
   await click(popup, 'Agree');
-  assert.match(popup.textContent, /Agree 4/);
+  assert.match(popup.textContent, /4 agree/);
   await flush();
   // concept details (getConcept) displayed
   console.log(`       INFO popup text after getConcept: ${JSON.stringify(popup.textContent.slice(0, 160))}`);
@@ -155,7 +173,7 @@ test('ui-real: logged in -- every control against the real server, UI state equa
   console.log(`       INFO picker lists: ${JSON.stringify(listed)}`);
   assert.ok(listed.some((t) => t.startsWith('attention')));
   await click(picker, 'attention');
-  assert.ok(tags.buttons().some((b) => /attention/.test(b.textContent) && /\+1 -0/.test(b.textContent)), tags.textContent);
+  assert.ok(tags.buttons().some((b) => /attention/.test(b.textContent) && /\+1 [-−]0/.test(b.textContent)), tags.textContent);
   // hidden legacy tag gets a first vote through the picker (tasks ontology)
   await click(tags, 'Add tag');
   await click(picker, 'Cognitive Atlas tasks');
@@ -164,7 +182,7 @@ test('ui-real: logged in -- every control against the real server, UI state equa
   assert.ok(tags.buttons().some((b) => /Stroop task/.test(b.textContent)), tags.textContent);
   // retract it again: the chip must disappear (display rule)
   await click(tags, 'Stroop task');
-  await click(tags.findClass('tag-popup')[0], 'Retract');
+  await click(tags.findClass('vote-popup').find((p) => !p.hidden), 'Retract');
   assert.ok(!tags.buttons().some((b) => /Stroop task/.test(b.textContent)), 'tag at 0/0 must disappear');
   // space and number of subjects
   await click(meta, 'MNI');

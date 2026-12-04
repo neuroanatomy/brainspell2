@@ -104,7 +104,7 @@ const artRow = async (ctx) => (await ctx.rest('GET', `/classes/Articles?where=${
 
 test('ui-page: logged in page renders from the real article + annotations (rev, tools for every experiment)', async (ctx) => {
   const {root} = await run(ctx, '888001', ctx.page.alice);
-  assert.strictEqual(root.buttons('Edit title').length, 2);
+  assert.strictEqual(root.byLabel('Edit title').length, 2);
   assert.ok(root.textContent.includes('Yes 1'), root.textContent.slice(0, 400));
   // 4-value row rendering: the read-only table puts 4 cells under 3 headers
   const readOnly = root.findClass('coords-table');
@@ -192,7 +192,7 @@ test('ui-page: missing article, anonymous and logged in (addArticle with the Pub
   await wait(ctx, 600);
   assert.strictEqual(ctx.page.reloads, 1, `page did not reload: ${root.textContent}`);
   const again = await run(ctx, '9001', ctx.page.alice);
-  assert.strictEqual(again.root.buttons('Edit title').length, 2, 'the added article shows two empty tables for a logged in user');
+  assert.strictEqual(again.root.byLabel('Edit title').length, 2, 'the added article shows two empty tables for a logged in user');
 });
 
 test('ui-page: cleanup', async (ctx) => {

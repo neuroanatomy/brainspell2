@@ -50,8 +50,6 @@ jobs:
       - name: Integration tests
         run: npm run test:integration
         working-directory: server
-      # not blocking until the known differences with the client mock are resolved
       - name: Contract tests
-        continue-on-error: true
         run: node test/contract/run.js
         working-directory: server

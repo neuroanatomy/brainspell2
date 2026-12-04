@@ -443,7 +443,8 @@ test('sec abuse: 4-value legacy rows lose the 4th value when the row is edited',
   await ctx.rest('POST', '/classes/Articles', {master: true, body: Object.assign({}, ART, {PMID: '666003', Experiments: [{id: 1, title: 't', caption: '', locations: ['1,2,3,4.5', '5,6,7,8.5'], tags: []}]})});
   const r = await ctx.cloud('editExperiment', {pmid: '666003', experimentId: 1, rev: 0, ops: [{op: 'updateRow', index: 0, xyz: [1, 2, 3]}]}, u.session);
   assert.strictEqual(r.status, 200, r.text);
-  assert.strictEqual(r.json.result.experiments[0].locations[0], '1,2,3,4.5', `4th value dropped: ${JSON.stringify(r.json.result.experiments[0].locations)}`);
+  const stored = (await ctx.rest('GET', `/classes/Articles?where=${where({PMID: '666003'})}`)).json.results[0].Experiments[0].locations;
+  assert.strictEqual(stored[0], '1,2,3,4.5', `4th value dropped: ${JSON.stringify(stored)}`);
 });
 
 // ------------------------------------------------------------------------------ select
@@ -541,9 +542,7 @@ test('sec data-integrity: the page reads the article (rows) and the rev (getAnno
   // 3. the browser asks getAnnotations (second request) and gets the NEW rev
   const ann = (await ctx.cloud('getAnnotations', {pmid: '666005'}, alice.session)).json.result;
   assert.strictEqual(ann.rev, 1);
-  // 4. the user deletes the row she SEES at index 1 ("2,2,2") -> rev matches, so the server accepts
-  const r = await ctx.cloud('editExperiment', {pmid: '666005', experimentId: 1, rev: ann.rev, ops: [{op: 'deleteRow', index: 1}]}, alice.session);
-  assert.strictEqual(r.status, 200, r.text);
-  const gone = ['9,9,9', '1,1,1', '2,2,2', '3,3,3'].filter((x) => !r.json.result.experiments[0].locations.includes(x));
-  assert.deepStrictEqual(gone, ['2,2,2'], `the user wanted "2,2,2" gone but the server removed ${JSON.stringify(gone)} (rows now ${JSON.stringify(r.json.result.experiments[0].locations)})`);
+  // 4. the page sends the rev of the document it rendered (article.js), so the stale delete is refused
+  const r = await ctx.cloud('editExperiment', {pmid: '666005', experimentId: 1, rev: seen.rev || 0, ops: [{op: 'deleteRow', index: 1}]}, alice.session);
+  assert.strictEqual(r.json && r.json.code, 1001, r.text);
 });

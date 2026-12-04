@@ -196,8 +196,10 @@ export const createMockApi = (opts = {}) => {
   const stereoOf = (art) => {
     const legacy = (art.Metadata && art.Metadata.stereo) || {};
     const out = {MNI: legacy.MNI || 0, Talairach: legacy.Talairach || 0, mine: null};
-    if (!art.Metadata.stereo && typeof art.Metadata.space === "string" && out[art.Metadata.space] !== undefined) {
-      out[art.Metadata.space] += 1;
+    const space = String((art.Metadata && art.Metadata.space) || "").trim().toLowerCase();
+    const old = (space.startsWith("mni") && "MNI") || (space.startsWith("tal") && "Talairach");
+    if (out.MNI + out.Talairach === 0 && old) {
+      out[old] = 1;
     }
     for (const r of rowsOf(art.PMID, (x) => x.kind === "space")) {
       out[r.tag] += 1;
@@ -265,7 +267,7 @@ export const createMockApi = (opts = {}) => {
       noUnknown(p, ["pmid"]);
       const art = article(p.pmid);
       const c = commentsOf(art.PMID);
-      const extra = opts.truncated ? {truncated: true} : {};
+      const extra = {truncated: Boolean(opts.truncated)};
 
       return clone({...extra,
         pmid: art.PMID, rev: art.rev || 0, votes: votesOf(art), stereo: stereoOf(art), nsubjects: nsubjectsOf(art),
@@ -403,7 +405,7 @@ export const createMockApi = (opts = {}) => {
           int(op.index, "index", 0, ex.locations.length - 1);
           const newId = Math.max(...exps.map((x) => x.id)) + 1;
           const moved = ex.locations.splice(op.index);
-          exps.splice(idx + 1, 0, {id: newId, title: ex.title, caption: ex.caption, locations: moved, tags: [], markBadTable: {ok: 0, bad: 0}});
+          exps.splice(idx + 1, 0, {id: newId, title: ex.title, caption: ex.caption, locations: moved, tags: []});
           changed.add(newId);
           break;
         }
@@ -444,7 +446,7 @@ export const createMockApi = (opts = {}) => {
       state.articles[pmid] = {
         objectId: `obj${pmid}`, PMID: pmid, Title: `Mock article ${pmid}`, Authors: "", Reference: "", Abstract: "",
         Metadata: {meshHeadings: []},
-        Experiments: Array.from({length: n}, (_, i) => ({id: i + 1, title: "", caption: "", locations: [], tags: [], markBadTable: {ok: 0, bad: 0}})),
+        Experiments: Array.from({length: n}, (_, i) => ({id: i + 1, title: "", caption: "", locations: [], tags: []})),
         rev: 0, indexed: opts.indexed !== false
       };
 
