@@ -7,6 +7,7 @@ import {referenceNodes} from "./annotation/reference.js";
 import {mountSearchSelection, selectSlot, initHeaderLink} from "./annotation/collections.js";
 import * as surfacenets from "./node_modules/translucent-viewer/surfacenets.js";
 import {buildGlb, exportFilename} from "./annotation/model-export.js";
+import {searchMode, selectParams, foundText, exportLabel} from "./annotation/search-mode.js";
 import {createAccumulator, createArticleReader, createPacer, createMapRenderer, createPool, createResultIds, loadSearch, orderCards, levelText, mapStatus} from "./annotation/coactivation.js";
 
 const params = new URLSearchParams(location.search);
@@ -25,6 +26,7 @@ let shown = 0;
 let loadingList = false;
 let listFailed = false;
 let mapState = {total: 0, done: false, failed: 0};
+let showScores = true; // all papers of a MeSH heading match equally: no percentage
 
 const setupTouch = () => {
   console.log("[init] init()");
@@ -49,18 +51,10 @@ const getArticleCount = async () => {
 
 const paceSelect = createPacer(65); // the server allows 30 selects per second for everybody: we use about 15
 
-const select = async ({q, start, rows}) => {
+const selectFor = (mode) => async (page) => {
   await paceSelect();
 
-  return Parse.Cloud.run("select", {
-    q,
-    defType: "edismax",
-    qf: "Abstract Title",
-    fl: "score,id", // only what is needed: the document ids and their scores
-    "q.op": "OR",
-    start,
-    rows
-  });
+  return Parse.Cloud.run("select", selectParams(mode, page));
 };
 
 // Parse.serverURL and applicationId are set by login.init(), so they are read at call time
@@ -83,8 +77,7 @@ const renderItems = (items) => {
       el("span", {class: "title"}, el("a", {href: `/article.html?pmid=${encodeURIComponent(pmid)}`}, decoded(title))),
       " ",
       el("span", {class: "reference"}, referenceNodes(reference, doi)),
-      " ",
-      el("span", {class: "score"}, `(${Number(score) || 0}%)`)));
+      showScores ? [" ", el("span", {class: "score"}, `(${Number(score) || 0}%)`)] : null));
   }
   if (selectionUI) {
     selectionUI.refresh();
@@ -273,14 +266,16 @@ const enableExport = (query) => {
   check(200);
 };
 
-const runSearch = async (query) => {
+const runSearch = async (mode) => {
+  const {query} = mode;
+  showScores = !mode.mesh;
   const gen = pool.generation();
   let first = true;
   try {
     const res = await loadSearch({
       query,
       pool,
-      select,
+      select: selectFor(mode),
       fetchExperiments,
       onPage: (page) => {
         if (pool.isCancelled(gen)) {
@@ -288,10 +283,11 @@ const runSearch = async (query) => {
         }
         if (first) {
           first = false;
-          document.getElementById('url').value = query;
+          // a heading is not put in the box: what is typed there is a text search
+          document.getElementById('url').value = mode.mesh ? "" : query;
           setChildren(document.getElementById("paper-list"));
           mapState.total = Number(page.numFound) || 0;
-          setChildren(document.getElementById("num-found"), `${mapState.total} articles found`);
+          setChildren(document.getElementById("num-found"), foundText(mode, mapState.total));
         }
         resultIds.addPage(page);
         displayArticles();
@@ -321,7 +317,7 @@ const runSearch = async (query) => {
     mapState.done = true;
     updateStatus();
     renderer.touch();
-    enableExport(query);
+    enableExport(exportLabel(mode));
   } catch (err) {
     if (!(err && err.cancelled)) {
       console.log("search failed", err);
@@ -358,9 +354,9 @@ export const init = async () => {
     console.log("viewer failed", err);
   });
   getArticleCount().catch((err) => console.log("count failed", err));
-  const q = params.get('q');
-  if (q) {
-    await runSearch(q);
+  const mode = searchMode(params);
+  if (mode.query) {
+    await runSearch(mode);
   }
   await viewer;
 };
