@@ -217,11 +217,13 @@ test('apply fixes exactly the expected fields, writes the audit file first, post
   assert.ok(lines.some((l) => l.path === 'Experiments.0.tags.0.name' && l.before === garble('mémoire') && l.applied.join() === 'mojibake'));
   assert.deepStrictEqual(lines.find((l) => l.objectId === 'a6' && l.path === 'Reference').applied, ['mojibake', 'slashes', 'whitespace']);
   assert.deepStrictEqual(lines.find((l) => l.objectId === 'a6' && l.path === 'Abstract').applied, ['slashes', 'orequals']);
-  // Solr: articles with Title/Authors/Abstract changes: a1, a3? (no), a4, a5
+  // Solr: articles with Title/Authors/Abstract/heading changes: a1, a3? (no), a4, a5
   const posted = [].concat(...solr.calls.map((c) => c.body));
   assert.deepStrictEqual(posted.map((d) => d.id).sort(), ['a1', 'a4', 'a5', 'a6', 'a7']);
   assert.strictEqual(posted.find((d) => d.id === 'a1').Authors, 'Müller, Köster; Peppé');
-  assert.deepStrictEqual(Object.keys(posted[0]).sort().filter((k) => k !== 'Authors'), ['Abstract', 'Title', 'id'].filter((k) => k !== 'Authors' || true));
+  assert.deepStrictEqual(Object.keys(posted[0]).sort().filter((k) => k !== 'Authors'), ['Abstract', 'MeSH', 'Title', 'id'].filter((k) => k !== 'Authors' || true));
+  assert.deepStrictEqual(posted.find((d) => d.id === 'a1').MeSH, ['Cérebro', 'Humans']);
+  assert.ok(posted.every((d) => Array.isArray(d.MeSH)), 'every posted document has MeSH');
   assert.strictEqual(solr.calls[0].url, '/solr/x/update?commit=true');
 });
 
@@ -289,11 +291,26 @@ test('Solr failure keeps the Mongo change, exits non-zero, lists ids; --solr-onl
   assert.strictEqual(r2.code, 0, r2.stdout + r2.stderr);
   const posted = [].concat(...solr.calls.slice(before).map((c) => c.body));
   assert.deepStrictEqual(posted.map((d) => d.id).sort(), ['a1', 'a4', 'a5', 'a6', 'a7']);
+  assert.deepStrictEqual(posted.find((d) => d.id === 'a1').MeSH, ['Cérebro', 'Humans']);
   assert.notStrictEqual((await run(['--solr-only'])).code, 0);
   // unreachable Solr: non-zero, and no credentials/URL in the output
   const r3 = await run(['--solr-only', '--audit-file', audit4], {REPAIR_SOLR_UPDATE_URL: 'http://127.0.0.1:1/secret-path/update'});
   assert.notStrictEqual(r3.code, 0);
   assert.ok(!r3.stdout.includes('secret-path'));
+});
+
+test('a repaired heading name alone re-posts the article; --revert posts the old name', async (t) => {
+  await ready();
+  if (!reachable) {
+    return t.skip('no MongoDB');
+  }
+  await coll.deleteMany({});
+  await coll.insertOne({_id: 'm1', PMID: '2001', Title: 't', Authors: 'a', Abstract: 'b', Metadata: {meshHeadings: [{name: garble('Cérebro')}]}});
+  const file = path.join(tmp, 'mesh.jsonl');
+  const before = solr.calls.length;
+  assert.strictEqual((await run(['--apply', '--audit-file', file], {REPAIR_SOLR_UPDATE_URL: solr.url})).code, 0);
+  assert.strictEqual((await run(['--revert', file], {REPAIR_SOLR_UPDATE_URL: solr.url})).code, 0);
+  assert.deepStrictEqual(solr.calls.slice(before).map((c) => c.body[0].MeSH), [['Cérebro'], [garble('Cérebro')]]);
 });
 
 test('--only restricts the transforms (dry run and apply)', async (t) => {

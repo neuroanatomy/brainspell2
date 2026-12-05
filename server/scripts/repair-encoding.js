@@ -21,6 +21,7 @@ const https = require('https');
 const {URL} = require('url');
 const {fixMojibake} = require('../lib/mojibake');
 const {repairText, slashesAmbiguous, TRANSFORMS, TOP} = require('../lib/text-repair');
+const {buildDoc} = require('../lib/solr');
 
 const DEFAULT_MONGO = 'mongodb://127.0.0.1:27017/parse';
 const DEFAULT_SOLR = 'http://localhost:8983/solr/brainspell/update?commit=true';
@@ -32,6 +33,8 @@ const SCANNED = [
   'Experiments[].title', 'Experiments[].caption', 'Experiments[].tags[].name', 'Metadata.meshHeadings[].name'
 ];
 const SOLR_FIELDS = ['Title', 'Authors', 'Abstract'];
+// a change to one of these paths changes the article's Solr document
+const inSolr = (path) => SOLR_FIELDS.includes(path) || /^Metadata\.meshHeadings\.\d+\.name$/.test(path);
 
 const idLabel = (doc) => (doc.PMID === undefined || doc.PMID === null ? `id:${doc._id}` : doc.PMID);
 const patternOf = (path) => path.replace(/\.\d+(?=\.|$)/g, '[]');
@@ -331,8 +334,8 @@ async function solrPost(coll, ids, url, log) {
   const failed = [];
   for (let i = 0; i < ids.length; i += BATCH) {
     const chunk = ids.slice(i, i + BATCH);
-    const rows = await coll.find({_id: {$in: chunk}}).project({Title: 1, Authors: 1, Abstract: 1}).toArray();
-    const docs = rows.map((r) => ({id: String(r._id), Title: r.Title, Authors: r.Authors, Abstract: r.Abstract}));
+    const rows = await coll.find({_id: {$in: chunk}}).project({Title: 1, Authors: 1, Abstract: 1, Metadata: 1}).toArray();
+    const docs = rows.map((r) => buildDoc({id: String(r._id), Title: r.Title, Authors: r.Authors, Abstract: r.Abstract, Metadata: r.Metadata}));
     if (!(await postBatch(url, docs))) {
       failed.push(...chunk);
     }
@@ -349,7 +352,7 @@ async function solrPost(coll, ids, url, log) {
 function solrIds(changes) {
   const set = new Set();
   changes.forEach((c) => {
-    if (SOLR_FIELDS.includes(c.path)) {
+    if (inSolr(c.path)) {
       set.add(c.objectId);
     }
   });

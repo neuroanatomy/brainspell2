@@ -50,7 +50,9 @@ Parse.Cloud.define('addArticle', async (request) => {
     article.set('indexed', false);
     await article.save(null, MASTER);
 
-    var indexed = await solr.index({id: article.id, Title: rec.Title, Authors: rec.Authors, Abstract: rec.Abstract});
+    var indexed = await solr.index({
+      id: article.id, Title: rec.Title, Authors: rec.Authors, Abstract: rec.Abstract, Metadata: {meshHeadings: rec.meshHeadings}
+    });
     if (indexed) {
       article.set('indexed', true);
       try {

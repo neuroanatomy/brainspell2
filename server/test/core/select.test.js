@@ -64,6 +64,52 @@ test('select: hardening', () => withSelect(async (env, solr) => {
   assert.strictEqual(solr.calls.length, 0);
 }));
 
+test('select: mesh builds an exact, quoted query on MeSH, in a stable order', () => withSelect(async (env, solr) => {
+  await env.run('select', {mesh: 'Memory', fl: 'score,id', start: 50, rows: 50});
+  assert.deepStrictEqual(Object.fromEntries(solr.calls[0]),
+    {q: 'MeSH:"Memory"', defType: 'lucene', sort: 'id asc', fl: 'score,id', start: '50', rows: '50'});
+  // a longer name is searched as a whole, quoted value
+  await env.run('select', {mesh: 'Memory, Short-Term'});
+  assert.strictEqual(solr.calls[1].get('q'), 'MeSH:"Memory, Short-Term"');
+}));
+
+test('select: mesh keeps commas, parentheses, apostrophes, hyphens and slashes', () => withSelect(async (env, solr) => {
+  const names = ['Anticipation, Psychological', 'Cocaine-Related Disorders', "3' Untranslated Regions",
+    'Magnetic Resonance Imaging/methods', 'Pain (Nociceptive) & Co + 100%'];
+  for (const mesh of names) {
+    await env.run('select', {mesh});
+    assert.strictEqual(solr.calls[solr.calls.length - 1].get('q'), `MeSH:"${mesh}"`);
+  }
+}));
+
+test('select: an old heading name finds the current one', () => withSelect(async (env, solr) => {
+  await env.run('select', {mesh: 'Biological Markers'});
+  await env.run('select', {mesh: 'Biomarkers'});
+  await env.run('select', {mesh: 'constructor'});
+  assert.deepStrictEqual(solr.calls.map((p) => p.get('q')), ['MeSH:"Biomarkers"', 'MeSH:"Biomarkers"', 'MeSH:"constructor"']);
+}));
+
+test('select: injection through mesh is refused or stays inside the quotes', () => withSelect(async (env, solr) => {
+  const bad = [
+    {mesh: '{!func}1'}, {mesh: 'x" _query_:"{!func}1'}, {mesh: '_val_:1'}, {mesh: '${x}'}, {mesh: ''}, {mesh: 5}, {mesh: ['Memory']},
+    {mesh: {name: 'x'}}, {mesh: 'a\nb'}, {mesh: 'a'.repeat(301)},
+    {mesh: 'x', q: 'y'}, {mesh: 'x', defType: 'edismax'}, {mesh: 'x', qf: 'Title'}, {mesh: 'x', 'q.op': 'OR'},
+    {mesh: 'x', fq: '*:*'}, {mesh: 'x', sort: 'id desc'}, {mesh: 'x', rows: 51}, {mesh: 'x', fl: 'password'}
+  ];
+  for (const p of bad) {
+    await assert.rejects(env.run('select', p), (e) => e.code === 142, JSON.stringify(p));
+  }
+  assert.strictEqual(solr.calls.length, 0);
+  await env.run('select', {mesh: 'a\\" OR *:*'});
+  assert.strictEqual(solr.calls[0].get('q'), 'MeSH:"a\\\\\\" OR *:*"');
+  for (const mesh of ['x" OR id:*', 'x\\', '*', 'Memory) OR (*:*', 'MeSH:*']) {
+    await env.run('select', {mesh});
+    const q = solr.calls[solr.calls.length - 1].get('q');
+    // one quoted string: every inner quote and backslash is escaped
+    assert.match(q, /^MeSH:"(?:[^"\\]|\\.)*"$/, q);
+  }
+}));
+
 test('select: Solr failure is 1002', () => withSelect(async (env, solr) => {
   await solr.close();
   process.env.SOLR_URL = 'http://127.0.0.1:1/solr/x/select';

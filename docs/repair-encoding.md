@@ -44,8 +44,8 @@ Flags: `--no-solr` (skip the Solr update after `--apply`/`--revert`), `--only <l
   nothing to do.
 * **Revert** puts back the `before` value of every audit line, only where the current value still equals `after`;
   the others are reported as skipped.
-* **Solr**: after `--apply`/`--revert` the changed articles (Title, Authors or Abstract) are re-posted as
-  `[{id, Title, Authors, Abstract}]` in batches of 200, with one retry. A Solr failure does not undo the MongoDB
+* **Solr**: after `--apply`/`--revert` the changed articles (Title, Authors, Abstract or a MeSH heading name)
+  are re-posted as `[{id, Title, Authors, Abstract, MeSH}]` (built by `lib/solr.js`) in batches of 200, with one retry. A Solr failure does not undo the MongoDB
   change: the script exits non-zero and prints the objectIds; `--solr-only --audit-file <file>` posts them again.
 
 The exit code is non-zero on any failure. The MongoDB URI and Solr URL are never printed.

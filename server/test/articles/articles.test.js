@@ -37,7 +37,7 @@ test('addArticle creates the article from PubMed and indexes it in Solr', () => 
   assert.strictEqual(a.indexed, true);
   assert.deepStrictEqual(a.acl, {'*': {read: true}}, 'public read, no public write');
   assert.deepStrictEqual(env.solr.docs, [{
-    id: a.id, Title: a.Title, Authors: a.Authors, Abstract: a.Abstract
+    id: a.id, Title: a.Title, Authors: a.Authors, Abstract: a.Abstract, MeSH: ['Brain', 'Humans']
   }]);
   assert.strictEqual(env.solr.calls[0].method, 'POST');
   assert.match(env.solr.calls[0].url, /commit=true/);

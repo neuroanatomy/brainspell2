@@ -43,7 +43,7 @@ test('addArticle: full flow (PubMed record, public read, Solr, annotations work)
   assert.deepStrictEqual(a.ACL, {'*': {read: true}});
   assert.deepStrictEqual(ctx.pubmed.calls[0], {db: 'pubmed', id: '7001', retmode: 'xml', tool: 'brainspell'});
   assert.strictEqual(ctx.solrUpdate.docs.length, 1);
-  assert.deepStrictEqual(ctx.solrUpdate.docs[0], {id: out.objectId, Title: a.Title, Authors: a.Authors, Abstract: a.Abstract});
+  assert.deepStrictEqual(ctx.solrUpdate.docs[0], {id: out.objectId, Title: a.Title, Authors: a.Authors, Abstract: a.Abstract, MeSH: a.Metadata.meshHeadings.map((h) => h.name)});
   // anyone can read it, nobody (but the master key) can write it
   const pub = await ctx.rest('GET', `/classes/Articles/${out.objectId}`);
   assert.strictEqual(pub.status, 200);
