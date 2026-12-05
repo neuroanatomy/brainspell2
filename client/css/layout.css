@@ -213,7 +213,7 @@ img.button.icon-sm {
   width: 100%;
   max-width: var(--viewer-size);
   aspect-ratio: 1;
-  border: var(--border-width) solid var(--color-border);
+  background: var(--color-viewer-bg);
 }
 
 .exp-coords {

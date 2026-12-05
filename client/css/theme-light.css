@@ -11,6 +11,8 @@
   color-scheme: light;
 
   --color-bg: #fff;
+  /* the glass brain is pale: it keeps a dark panel on the light page */
+  --color-viewer-bg: radial-gradient(ellipse at center, #3d403e 0%, #2b2d2c 45%, #000 100%);
   --color-surface: #faf7f2;
   --color-surface-raised: #ebe1d3;       /* the original's table header */
   --color-header-bg: #f2ede5;

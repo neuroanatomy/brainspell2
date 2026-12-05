@@ -31,8 +31,8 @@ let viewerFactory = async (elemId, locations) => {
   const trl = new TranslucentLocations({
     elemId,
     assetsPath: "/node_modules/translucent-viewer/",
-    backgroundColor: 0x202020,
-    alpha: 1,
+    backgroundColor: 0,
+    alpha: 0, // the gradient behind the canvas is in the css
     locations
   });
   await trl.init();
