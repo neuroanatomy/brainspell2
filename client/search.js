@@ -1,6 +1,6 @@
 /* global Parse */
 import TranslucentCluster from "./node_modules/translucent-viewer/translucent-cluster.js";
-import {spinHint, softenRotation} from "./annotation/spin-hint.js";
+import {spinHint, softenRotation, uprightView} from "./annotation/spin-hint.js";
 import * as login from "./src/login.js";
 import {el, setChildren, decoded} from "./annotation/dom.js";
 import {referenceNodes} from "./annotation/reference.js";
@@ -8,7 +8,7 @@ import {mountSearchSelection, selectSlot, initHeaderLink} from "./annotation/col
 import * as surfacenets from "./node_modules/translucent-viewer/surfacenets.js";
 import {buildGlb, exportFilename} from "./annotation/model-export.js";
 import {searchMode, selectParams, foundText, exportLabel} from "./annotation/search-mode.js";
-import {createAccumulator, createArticleReader, createPacer, createMapRenderer, createPool, createResultIds, loadSearch, orderCards, levelText, mapStatus} from "./annotation/coactivation.js";
+import {createAccumulator, createArticleReader, createPacer, createMapRenderer, createPool, createResultIds, loadSearch, orderCards, levelText, mapStatus, VOXEL_TO_VIEWER} from "./annotation/coactivation.js";
 
 const params = new URLSearchParams(location.search);
 const SMOOTH = params.get("smooth") !== "0"; // ?smooth=0: no easing, no smoothing (the plain map, for comparison)
@@ -150,13 +150,14 @@ const _initTranslucentCluster = async () => {
     assetsPath: '/node_modules/translucent-viewer/',
     backgroundColor: 0x00ff00,
     alpha: 0,
-    brainColor: 'white'
+    voxelToViewer: VOXEL_TO_VIEWER
   });
   await trc.init();
   trc.createEmptyData([45, 54, 45]);
   trcReady = true;
   renderer.touch();
   softenRotation(trc.tr);
+  uprightView(trc.tr);
   spinHint(trc.tr, document.getElementById('viewer'));
 };
 

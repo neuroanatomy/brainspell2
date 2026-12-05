@@ -105,6 +105,7 @@
   --icon-size-sm: 15px;                  /* header icons */
   --icon-size-lg: 28px;                  /* footer logo */
   --search-viewer-width: 800px;          /* the coactivation viewer of the search page (max width) */
+  --color-viewer-bg: #181818;            /* dark in every theme: the glass brain is pale */
   --search-viewer-ratio: 5 / 4;          /* 800 x 640 as before; the height must exist before the viewer starts */
   --checkbox-size: 18px;
 

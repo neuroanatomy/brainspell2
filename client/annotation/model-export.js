@@ -4,11 +4,12 @@
  * of the map; `surfaceNets` is injected (the viewer's own surfacenets.js). See docs/export-glb.md.
  *
  * SPACE. Viewer space ("scene units"): x right, y anterior (up in the top-down page view), z superior; the brain is the PLY in mm times 0.14, and
- * a blob vertex of the surface-nets output is at v * 0.5 - dim / 4. glTF space: x to the LEFT of the model's front view, y up, z front, metres.
+ * a blob vertex of the surface-nets output is at VOXEL_TO_VIEWER. glTF space: x to the LEFT of the model's front view, y up, z front, metres.
  *   (x, y, z)_viewer -> (-x, z, y) * METRES_PER_UNIT      (a rotation, determinant +1: no mirroring)
  * 1 viewer unit = 1 / 0.14 mm of brain, so METRES_PER_UNIT = 0.001 / 0.14 (a 170 mm brain becomes about 0.17 m).
  */
 import {writeGlb} from "./glb.js";
+import {VOXEL_TO_VIEWER} from "./coactivation.js";
 
 export const METRES_PER_UNIT = 0.001 / 0.14;
 export const FRACTIONS = [0.25, 0.5, 0.75];
@@ -158,7 +159,7 @@ const toGltfArray = (positions) => {
 };
 
 /**
- * One level of the map: the surface-nets mesh of the volume at `level`, in viewer scene units (v * 0.5 - dim / 4), outward oriented.
+ * One level of the map: the surface-nets mesh of the volume at `level`, in viewer scene units (VOXEL_TO_VIEWER), outward oriented.
  * Returns null when the level has no surface.
  */
 export const levelSurface = ({data, dim, level, surfaceNets}) => {
@@ -168,9 +169,9 @@ export const levelSurface = ({data, dim, level, surfaceNets}) => {
   }
   const positions = new Float32Array(res.vertices.length * 3);
   res.vertices.forEach((v, i) => {
-    positions[i * 3] = v[0] * 0.5 - dim[0] / 4;
-    positions[i * 3 + 1] = v[1] * 0.5 - dim[1] / 4;
-    positions[i * 3 + 2] = v[2] * 0.5 - dim[2] / 4;
+    for (let k = 0; k < 3; k++) {
+      positions[i * 3 + k] = v[k] * VOXEL_TO_VIEWER.scale + VOXEL_TO_VIEWER.offset[k];
+    }
   });
   let indices = res.faces.filter((f) => f.length === 3).flat();
   res.faces.filter((f) => f.length === 4).forEach((f) => indices.push(f[0], f[1], f[2], f[0], f[2], f[3]));

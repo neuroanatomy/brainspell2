@@ -10,6 +10,16 @@ const VOXELS = LR * PA * IS;
 
 // ---- accumulator ------------------------------------------------------------------------------------------------
 
+/**
+ * Where voxel i of the map is drawn: viewer = i * scale + offset. It inverts voxelOf below (4 mm voxels, sampled at their
+ * centres) and applies the viewer's placement of coordinates (mm * 0.14, then +3 in y and -2 in z).
+ */
+const ORIGIN = [22, 31, 17.5]; // voxel of 0 mm
+export const VOXEL_TO_VIEWER = {
+  scale: 4 * 0.14,
+  offset: [0, 3, -2].map((t, k) => (0.5 - ORIGIN[k]) * 4 * 0.14 + t)
+};
+
 /** Displacements of the small ball (radius 3) that is added around every peak. */
 export const roiOffsets = (R = 3) => {
   const roi = [];
@@ -30,7 +40,7 @@ export const roiOffsets = (R = 3) => {
 export const voxelOf = (location) => {
   const c = String(location).split(",");
 
-  return [Math.floor(c[0] / 4 + 22), Math.floor(c[1] / 4 + 31), Math.floor(c[2] / 4 + 17.5)];
+  return [Math.floor(c[0] / 4 + ORIGIN[0]), Math.floor(c[1] / 4 + ORIGIN[1]), Math.floor(c[2] / 4 + ORIGIN[2])];
 };
 
 /**

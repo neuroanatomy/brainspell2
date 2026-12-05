@@ -230,6 +230,7 @@ img.button.icon-sm {
   width: 100%;
   max-width: var(--search-viewer-width);
   aspect-ratio: var(--search-viewer-ratio);
+  background: var(--color-viewer-bg);
   overflow: hidden;
 }
 

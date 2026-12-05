@@ -3,7 +3,7 @@ import * as session from "./annotation/session.js";
 import * as api from "./annotation/api.js";
 import {el, setChildren, decoded, decodedOnly} from "./annotation/dom.js";
 import {createContext, loginHint, describeError} from "./annotation/context.js";
-import {spinHint, softenRotation} from "./annotation/spin-hint.js";
+import {spinHint, softenRotation, uprightView} from "./annotation/spin-hint.js";
 import {renderMesh, renderTableOk} from "./annotation/votes.js";
 import {renderTags} from "./annotation/tags.js";
 import {renderMeta} from "./annotation/meta.js";
@@ -33,11 +33,11 @@ let viewerFactory = async (elemId, locations) => {
     assetsPath: "/node_modules/translucent-viewer/",
     backgroundColor: 0x202020,
     alpha: 1,
-    brainColor: 0xffffff,
     locations
   });
   await trl.init();
   softenRotation(trl.tr);
+  uprightView(trl.tr, 14); // the brain is about 12.5 from the centre to its poles
   spinHint(trl.tr, document.getElementById(elemId));
 };
 
